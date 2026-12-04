@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Control Tower · Shalom · Indicadores de embarque</title>
+<style>
+  /* Colores: cámbialos aquí para igualar el resto de Control Tower. */
+  :root {
+    --bg: #0b1220; --panel: #121b2e; --panel2: #18233a; --line: #24324f;
+    --txt: #e8eef8; --muted: #8fa1c0; --acc: #ff7a1a; --acc2: #3b82f6;
+    --ok: #22c55e; --warn: #f5b300; --bad: #ef4444; --wait: #a78bfa;
+    --radius: 12px; --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--txt); font-family: var(--font); font-size: 15px; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--acc2); }
+  .muted { color: var(--muted); }
+  .hidden { display: none !important; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  header .marca { font-size: 12px; color: var(--muted); letter-spacing: .3px; }
+  header h1 { margin: 0; font-size: 18px; }
+  header .der { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .reloj { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pill { padding: 3px 9px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); background: var(--panel2); white-space: nowrap; }
+  .pill.ok { border-color: var(--ok); color: var(--ok); }
+  .pill.bad { border-color: var(--bad); color: var(--bad); }
+  .pill.warn { border-color: var(--warn); color: var(--warn); }
+  .pill.btn { cursor: pointer; }
+
+  nav.tabs { display: flex; gap: 6px; padding: 10px 14px 0; }
+  nav.tabs button { flex: 1; max-width: 260px; padding: 10px; border-radius: 10px 10px 0 0; border: 1px solid var(--line); border-bottom: 0; background: var(--panel2); cursor: pointer; }
+  nav.tabs button.on { background: var(--panel); color: var(--acc); font-weight: 700; }
+  main { padding: 14px; background: var(--panel); min-height: 70vh; border-top: 1px solid var(--line); }
+
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 15px; }
+  .fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  label.campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); flex: 1; min-width: 130px; }
+  input, select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; min-height: 42px; }
+  input:focus, select:focus { outline: 2px solid var(--acc2); }
+
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 14px; cursor: pointer; min-height: 44px; }
+  .btn:active { transform: scale(.98); }
+  .btn.pri { background: var(--acc); border-color: var(--acc); color: #111; font-weight: 700; }
+  .btn.ok { background: var(--ok); border-color: var(--ok); color: #062; font-weight: 700; }
+  .btn.bad { background: transparent; border-color: var(--bad); color: var(--bad); }
+  .btn.peq { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+  .btn.on { border-color: var(--acc); color: var(--acc); font-weight: 700; }
+  .btn[disabled] { opacity: .4; pointer-events: none; }
+  .btn.ancho { width: 100%; font-size: 17px; padding: 14px; }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+  .chip { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel2); cursor: pointer; text-align: left; }
+  .chip.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+  .chip b { display: block; }
+  .chip small { color: var(--muted); }
+  .chip.pausa { border-color: var(--warn); }
+
+  .salidas { max-height: 300px; overflow: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .sal { display: grid; grid-template-columns: 56px 1fr auto; gap: 8px; align-items: center; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+  .sal.on { border-color: var(--acc); }
+  .sal .h { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sal .r { font-weight: 700; color: var(--acc); }
+
+  .cab { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .placa { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+  .crono { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pallets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+  .pal { display: flex; flex-direction: column; gap: 6px; }
+  .pal .mas { border-radius: 14px; border: 2px solid var(--acc2); background: var(--bg); padding: 14px 6px; cursor: pointer; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; user-select: none; }
+  .pal .mas:active { background: var(--acc2); }
+  .pal .mas .n { font-size: 38px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pal .mas .t { font-size: 13px; color: var(--muted); text-align: center; }
+  .pal .mas .p { font-size: 14px; font-weight: 700; color: var(--acc2); }
+  .pal.cooler .mas { border-color: #38bdf8; } .pal.cooler .p { color: #38bdf8; }
+  .pal.narrow .mas { border-color: #34d399; } .pal.narrow .p { color: #34d399; }
+  .pal.seg .mas { border-color: #f472b6; } .pal.seg .p { color: #f472b6; }
+  .banda { border-radius: 10px; padding: 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .banda.pausa { background: rgba(245, 179, 0, .12); border: 1px solid var(--warn); }
+  .banda.muestreo { background: rgba(167, 139, 250, .1); border: 1px solid var(--wait); margin-top: 10px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kpi { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .kpi .v { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 12px; color: var(--muted); }
+  .kpi .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .tabla { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel2); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tag { padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+  .tag.CARGANDO { background: rgba(59, 130, 246, .2); color: #93c5fd; }
+  .tag.PAUSADA { background: rgba(245, 179, 0, .2); color: var(--warn); }
+  .tag.CERRADA { background: rgba(34, 197, 94, .15); color: var(--ok); }
+  .si { color: var(--ok); font-weight: 700; } .no { color: var(--bad); font-weight: 700; }
+  .barra { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; min-width: 80px; }
+  .barra i { display: block; height: 100%; background: var(--wait); }
+  .avisos { margin: 0 0 12px; padding: 10px 14px 10px 30px; background: rgba(245, 179, 0, .08); border: 1px solid rgba(245, 179, 0, .4); border-radius: 10px; font-size: 13px; }
+  svg text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+
+  #modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+  #modal .caja { background: var(--panel); border: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 16px; width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; }
+  @media (min-width: 700px) { #modal { align-items: center; } #modal .caja { border-radius: 16px; } }
+  .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .mrol { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .mrol .tri { display: flex; gap: 6px; }
+  .mrol .tri .btn { min-width: 44px; padding: 8px 10px; }
+  .tri .btn.on.TRABAJANDO { background: var(--ok); color: #062; border-color: var(--ok); }
+  .tri .btn.on.ESPERANDO { background: var(--wait); color: #1e1240; border-color: var(--wait); }
+  .tri .btn.on.FUERA { background: var(--bad); color: #fff; border-color: var(--bad); }
+
+  @media (max-width: 600px) {
+    header { position: static; }
+    .mrol { grid-template-columns: 1fr; }
+    .mrol .tri .btn { flex: 1; padding: 8px 6px; }
+  }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #000d; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; z-index: 30; max-width: 92vw; }
+  #login { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 40; }
+  #login .caja { width: 300px; text-align: center; }
+  #login input { width: 100%; font-size: 28px; text-align: center; letter-spacing: 8px; margin: 14px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="marca">Control Tower · Shalom · Agencia HUACHIPA CO</div>
+    <h1>Indicadores de embarque</h1>
+  </div>
+  <div class="der">
+    <span class="reloj" id="reloj">--:--:--</span>
+    <span class="pill" id="red">…</span>
+    <span class="pill btn hidden" id="cola" title="Sincronizar ahora"></span>
+    <a class="pill" id="menu" href="#">Menú</a>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="registro">Registro en rampa</button>
+  <button data-tab="dash">Indicadores</button>
+</nav>
+<main id="vRegistro"></main>
+<main id="vDash" class="hidden"></main>
+
+<datalist id="dlPersonal"></datalist>
+<div id="modal" class="hidden"><div class="caja" id="modalCaja"></div></div>
+<div id="toast" class="hidden"></div>
+
+<div id="login" class="hidden">
+  <div class="caja">
+    <div class="marca muted">Control Tower · Shalom · Agencia HUACHIPA CO</div>
+    <h2>Indicadores de embarque</h2>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+    <button class="btn pri ancho" id="btnPin">Ingresar</button>
+    <p class="muted" id="pinMsg"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var URL_MENU = '<?= urlMenu ?>';
+  var MIN = 60000, HORA = 3600000, DIA = 86400000, LIMA = -5 * HORA;
+  var TIPOS = ['COOLER', 'NARROW', 'SEGREGACION'];
+  var CLASE_TIPO = { COOLER: 'cooler', NARROW: 'narrow', SEGREGACION: 'seg' };
+
+  // ------------------------------------------------------------ estado local
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem('emb_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('emb_' + k, JSON.stringify(v)); } catch (e) { /* lleno */ } }
+  };
+  var S = {
+    token: LS.get('token', ''), cfg: LS.get('cfg', null), personal: LS.get('personal', []),
+    salidas: LS.get('salidas', []), salidasError: '', activas: LS.get('activas', {}),
+    cola: LS.get('cola', []), seguidas: LS.get('seguidas', {}), muestreo: LS.get('muestreo', {}),
+    offset: LS.get('offset', 0), lider: LS.get('lider', ''), dev: LS.get('dev', ''),
+    tab: LS.get('tab', 'registro'), sel: LS.get('sel', ''), borrador: LS.get('borrador', null),
+    filtro: LS.get('filtro', { modo: 'vivo' }), rechazados: LS.get('rechazados', []),
+    dash: null, cargandoDash: false, sync: { enCurso: false, error: '', ultimo: 0 }, online: navigator.onLine,
+    modalAbierto: false, modalTipo: ''
+  };
+  if (!S.dev) { S.dev = 'EQ-' + Math.random().toString(36).slice(2, 8).toUpperCase(); LS.set('dev', S.dev); }
+
+  function guardar() {
+    LS.set('cola', S.cola); LS.set('activas', S.activas); LS.set('seguidas', S.seguidas);
+    LS.set('muestreo', S.muestreo); LS.set('sel', S.sel); LS.set('borrador', S.borrador);
+    LS.set('lider', S.lider); LS.set('offset', S.offset); LS.set('rechazados', S.rechazados);
+  }
+
+  // ------------------------------------------------------------ utilidades
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+  function ahora() { return Date.now() + S.offset; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  var fHora = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hour12: false });
+  var fHoraS = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  var fFecha = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit' });
+  function hora(ms) { return ms ? fHora.format(new Date(ms)) : '—'; }
+  function fechaHora(ms) { return ms ? fFecha.format(new Date(ms)) + ' ' + fHora.format(new Date(ms)) : '—'; }
+  function num(x, d) { if (x == null || !isFinite(x)) return '—'; return Number(x).toFixed(d == null ? 1 : d).replace('.', ','); }
+  function ent(x) { return x == null || !isFinite(x) ? '—' : Math.round(x).toLocaleString('es-PE'); }
+  function pct(x) { return x == null || !isFinite(x) ? '—' : num(x, 0) + '%'; }
+  function dur(ms) { ms = Math.max(0, ms); var s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); }
+  function diaLima(ms) { var d = new Date(ms + LIMA); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function inicioDiaLima(ms) { return Math.floor((ms + LIMA) / DIA) * DIA - LIMA; }
+  function resolverHoraProg(horaTxt, horaMs, ini) {
+    if (horaMs) return horaMs;
+    var m = /^(\d{1,2}):(\d{2})/.exec(horaTxt || '');
+    if (!m) return null;
+    var t = inicioDiaLima(ini) + (Number(m[1]) * 60 + Number(m[2])) * MIN;
+    while (t < ini - 12 * HORA) t += DIA;
+    while (t > ini + 12 * HORA) t -= DIA;
+    return t;
+  }
+  function nombreRol(r) { return (S.cfg && S.cfg.roles[r]) || r; }
+  function nombreMotivo(m) { return (S.cfg && S.cfg.motivosPausa[m]) || m; }
+  function nombreEsquema(e) { return (S.cfg && S.cfg.esquemas[e] && S.cfg.esquemas[e].nombre) || e || '—'; }
+
+  var toastT = null;
+  function toast(msg, ms) {
+    var t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.add('hidden'); }, ms || 2600);
+  }
+
+  function run(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (res, rej) {
+      var hecho = false;
+      var t = setTimeout(function () { if (!hecho) { hecho = true; rej(new Error('Sin respuesta del servidor')); } }, 40000);
+      var r = google.script.run
+        .withSuccessHandler(function (x) { if (hecho) return; hecho = true; clearTimeout(t); res(x); })
+        .withFailureHandler(function (e) { if (hecho) return; hecho = true; clearTimeout(t); rej(e); });
+      r[fn].apply(r, args);
+    });
+  }
+  function esAuth(e) { return /AUTH/.test(String(e && e.message || e)); }
+
+  // ------------------------------------------------------------ sesión
+  function pedirPin(msg) {
+    $('#login').classList.remove('hidden');
+    $('#pinMsg').textContent = msg || '';
+    setTimeout(function () { $('#pin').focus(); }, 50);
+  }
+  function entrar() {
+    var pin = $('#pin').value;
+    $('#btnPin').disabled = true; $('#pinMsg').textContent = 'Validando…';
+    run('embLogin', pin).then(function (r) {
+      $('#btnPin').disabled = false;
+      if (!r || !r.ok) { $('#pinMsg').textContent = (r && r.error) || 'PIN incorrecto'; return; }
+      S.token = r.token; LS.set('token', S.token);
+      $('#pin').value = ''; $('#login').classList.add('hidden');
+      iniciar();
+    }).catch(function (e) {
+      $('#btnPin').disabled = false;
+      $('#pinMsg').textContent = 'Sin conexión: ' + (e && e.message || e);
+    });
+  }
+
+  function iniciar() {
+    if (!S.token) { pedirPin(); return; }
+    var t0 = Date.now();
+    run('embInit', S.token).then(function (r) {
+      ajustarReloj(r.serverNow, t0, Date.now());
+      S.cfg = r.config; LS.set('cfg', S.cfg);
+      S.personal = r.personal || []; LS.set('personal', S.personal);
+      S.salidas = r.salidas || []; S.salidasError = r.salidasError || ''; LS.set('salidas', S.salidas);
+      actualizarActivas(r.activas || []);
+      guardar();
+      pintarTodo();
+      if (S.cola.length) sincronizar();
+    }).catch(function (e) {
+      if (esAuth(e)) { S.token = ''; LS.set('token', ''); pedirPin('La sesión venció. Ingresa el PIN.'); return; }
+      if (S.cfg) { toast('Sin señal: trabajando con los datos guardados en el equipo', 4000); pintarTodo(); }
+      else pedirPin('No hay conexión con el servidor. Intenta de nuevo.');
+    });
+  }
+
+  function ajustarReloj(serverNow, t0, t1) {
+    if (!serverNow || t1 - t0 > 8000) return;
+    S.offset = Math.round(serverNow - (t0 + t1) / 2);
+    LS.set('offset', S.offset);
+  }
+
+  // ------------------------------------------------------------ cola y sincronización
+  function emitir(tipo, carga, extra) {
+    var ev = { k: 'e', id: uuid(), carga: carga, tipo: tipo, ts: ahora(), usuario: S.lider || '', dispositivo: S.dev, offline: !navigator.onLine };
+    if (extra) for (var k in extra) ev[k] = extra[k];
+    S.cola.push(ev); guardar(); programarSync();
+    return ev;
+  }
+  var syncT = null;
+  function programarSync() { clearTimeout(syncT); syncT = setTimeout(sincronizar, 800); pintarRed(); }
+
+  function sincronizar(soloActivas) {
+    if (S.sync.enCurso || !S.token) return;
+    var lote = S.cola.slice(0, 300);
+    if (!lote.length && !soloActivas) return;
+    S.sync.enCurso = true; pintarRed();
+    var t0 = Date.now();
+    var p = lote.length
+      ? run('embSync', S.token, {
+          eventos: lote.filter(function (x) { return x.k === 'e'; }).map(limpiar),
+          muestras: lote.filter(function (x) { return x.k === 'm'; }).map(limpiar)
+        })
+      : run('embActivas', S.token);
+    p.then(function (r) {
+      ajustarReloj(r.serverNow, t0, Date.now());
+      if (lote.length) {
+        var listo = {};
+        (r.aceptados || []).concat(r.duplicados || []).forEach(function (id) { listo[id] = 1; });
+        (r.rechazados || []).forEach(function (x) { if (x.id) listo[x.id] = 1; });
+        S.cola = S.cola.filter(function (x) { return !listo[x.id]; });
+        if (r.rechazados && r.rechazados.length) {
+          S.rechazados = S.rechazados.concat(r.rechazados.map(function (x) { return { id: x.id, motivo: x.motivo, ts: Date.now() }; })).slice(-50);
+          toast('El servidor rechazó ' + r.rechazados.length + ' registro(s): ' + r.rechazados[0].motivo, 5000);
+        }
+      }
+      actualizarActivas(r.activas || []);
+      S.sync.error = ''; S.sync.ultimo = Date.now();
+      guardar();
+    }).catch(function (e) {
+      S.sync.error = String(e && e.message || e);
+      if (esAuth(e)) { S.token = ''; LS.set('token', ''); pedirPin('La sesión venció. Ingresa el PIN: lo registrado sigue guardado en el equipo.'); }
+    }).then(function () {
+      S.sync.enCurso = false;
+      pintarRed();
+      if (S.tab === 'registro' && !S.modalAbierto && !enEdicion()) pintarRegistro();
+      if (S.cola.length && !S.sync.error && lote.length) setTimeout(sincronizar, 300);
+    });
+  }
+  function limpiar(x) { var o = {}; for (var k in x) if (k !== 'k') o[k] = x[k]; return o; }
+
+  function actualizarActivas(lista) {
+    var m = {};
+    lista.forEach(function (s) { m[s.id] = s; });
+    S.activas = m;
+    Object.keys(S.seguidas).forEach(function (id) {
+      var pend = S.cola.some(function (x) { return x.carga === id; });
+      if (!m[id] && !pend) { delete S.seguidas[id]; delete S.muestreo[id]; if (S.sel === id) S.sel = ''; }
+    });
+  }
+
+  /** Foto del servidor + lo que el equipo registró y todavía no sincroniza. */
+  function estadoCarga(id) {
+    var s = S.activas[id] ? JSON.parse(JSON.stringify(S.activas[id])) : null;
+    S.cola.forEach(function (x) {
+      if (x.carga !== id) return;
+      if (x.k === 'm') { if (s) { s.ultimaRonda = Math.max(s.ultimaRonda || 0, x.ronda); s.ultimaMuestra = Math.max(s.ultimaMuestra || 0, x.ts); } return; }
+      if (x.tipo === 'INICIO') {
+        if (!s) {
+          var d = x.datos || {};
+          s = { id: id, unidad: d.unidad, destino: d.destino, rampa: d.rampa, esquema: d.esquema, lider: d.lider,
+            horaProg: resolverHoraProg(d.hora, d.horaMs, x.ts), estado: 'CARGANDO', inicio: x.ts, cuadrilla: d.cuadrilla || [],
+            conteo: { COOLER: 0, NARROW: 0, SEGREGACION: 0 }, ids: { COOLER: [], NARROW: [], SEGREGACION: [] },
+            minPausa: 0, pausaAbierta: null, ultimaRonda: 0, ultimaMuestra: null };
+        }
+        return;
+      }
+      if (!s) return;
+      switch (x.tipo) {
+        case 'CUADRILLA':
+          if (x.datos) { s.esquema = x.datos.esquema || s.esquema; s.cuadrilla = x.datos.cuadrilla || s.cuadrilla; }
+          break;
+        case 'PALLET': s.conteo[x.detalle]++; s.ids[x.detalle].push(x.id); break;
+        case 'DESHACER':
+          var i = s.ids[x.detalle] ? s.ids[x.detalle].indexOf(x.ref) : -1;
+          if (i >= 0) { s.ids[x.detalle].splice(i, 1); s.conteo[x.detalle]--; }
+          break;
+        case 'PAUSA': if (!s.pausaAbierta) { s.pausaAbierta = { motivo: x.detalle, desde: x.ts }; s.estado = 'PAUSADA'; } break;
+        case 'REANUDAR':
+          if (s.pausaAbierta) { s.minPausa += (x.ts - s.pausaAbierta.desde) / MIN; s.pausaAbierta = null; s.estado = 'CARGANDO'; }
+          break;
+        case 'CIERRE': s.estado = 'CERRADA'; s.cierre = x.ts; break;
+        case 'ANULAR': s.estado = 'ANULADA'; break;
+      }
+    });
+    if (s) s.pendientes = S.cola.filter(function (x) { return x.carga === id; }).length;
+    return s;
+  }
+  function netoMs(s, t) {
+    var fin = s.cierre || t;
+    var pausa = s.minPausa * MIN + (s.pausaAbierta ? Math.max(0, fin - s.pausaAbierta.desde) : 0);
+    return Math.max(0, fin - s.inicio - pausa);
+  }
+  function totalPallets(s) { return s.conteo.COOLER + s.conteo.NARROW + s.conteo.SEGREGACION; }
+  function misCargas() {
+    return Object.keys(S.seguidas).map(estadoCarga).filter(function (s) { return s && s.estado !== 'ANULADA' && (s.estado !== 'CERRADA' || s.pendientes); })
+      .sort(function (a, b) { return Number(a.rampa) - Number(b.rampa); });
+  }
+
+  // ------------------------------------------------------------ pintado general
+  function pintarTodo() {
+    $('#dlPersonal').innerHTML = S.personal.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+    $$('nav.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.tab); });
+    $('#vRegistro').classList.toggle('hidden', S.tab !== 'registro');
+    $('#vDash').classList.toggle('hidden', S.tab !== 'dash');
+    pintarRed();
+    if (S.tab === 'registro') pintarRegistro(); else { pintarDash(); cargarDash(); }
+  }
+
+  function pintarRed() {
+    var red = $('#red');
+    red.textContent = S.online ? (S.sync.enCurso ? 'Sincronizando…' : 'En línea') : 'Sin señal';
+    red.className = 'pill ' + (S.online ? (S.sync.error ? 'warn' : 'ok') : 'bad');
+    red.title = S.sync.error || '';
+    var c = $('#cola');
+    c.classList.toggle('hidden', !S.cola.length);
+    c.textContent = S.cola.length + ' por enviar';
+  }
+
+  function enEdicion() {
+    var a = document.activeElement;
+    return a && (a.tagName === 'INPUT' || a.tagName === 'SELECT') && $('#vRegistro').contains(a);
+  }
+
+  // ------------------------------------------------------------ registro en rampa
+  function pintarRegistro() {
+    if (!S.cfg) return;
+    var v = $('#vRegistro');
+    var mias = misCargas();
+    if (S.sel && S.sel !== 'nueva' && !mias.some(function (s) { return s.id === S.sel; })) S.sel = '';
+    if (!S.sel) S.sel = mias.length ? mias[0].id : 'nueva';
+
+    var html = '<div class="card"><div class="fila">' +
+      '<label class="campo">Líder que registra<input id="inLider" list="dlPersonal" value="' + esc(S.lider) + '" placeholder="Tu nombre"></label>' +
+      '<div class="muted" style="font-size:12px">Equipo ' + esc(S.dev) + '</div></div></div>';
+
+    html += '<div class="chips">' + mias.map(function (s) {
+      return '<button class="chip ' + (S.sel === s.id ? 'on' : '') + (s.estado === 'PAUSADA' ? ' pausa' : '') + '" data-sel="' + esc(s.id) + '">' +
+        '<b>R' + esc(s.rampa) + ' · ' + esc(s.unidad) + '</b><small data-t="neto" data-id="' + esc(s.id) + '">' + dur(netoMs(s, ahora())) + '</small>' +
+        '<small> · ' + totalPallets(s) + ' pal' + (s.estado === 'PAUSADA' ? ' · en pausa' : '') + (s.estado === 'CERRADA' ? ' · cerrando…' : '') + '</small></button>';
+    }).join('') + '<button class="chip ' + (S.sel === 'nueva' ? 'on' : '') + '" data-sel="nueva"><b>+ Nueva carga</b><small>Iniciar una unidad</small></button></div>';
+
+    html += '<div id="panel">' + (S.sel === 'nueva' ? htmlNueva() : htmlCarga(estadoCarga(S.sel))) + '</div>';
+
+    var otras = Object.keys(S.activas).filter(function (id) { return !S.seguidas[id]; }).map(function (id) { return S.activas[id]; });
+    if (otras.length) {
+      html += '<div class="card"><h3>Otras cargas abiertas (' + otras.length + ')</h3><div class="tabla"><table><tr><th>Rampa</th><th>Unidad</th><th>Destino</th><th>Líder</th><th>Inicio</th><th></th></tr>' +
+        otras.map(function (s) {
+          return '<tr><td>R' + esc(s.rampa) + '</td><td>' + esc(s.unidad) + '</td><td>' + esc(s.destino) + '</td><td>' + esc(s.lider) + '</td><td>' + hora(s.inicio) +
+            '</td><td><button class="btn peq" data-seguir="' + esc(s.id) + '">Seguir en este equipo</button></td></tr>';
+        }).join('') + '</table></div></div>';
+    }
+    if (S.rechazados.length) {
+      html += '<details class="card"><summary class="muted">Registros rechazados por el servidor (' + S.rechazados.length + ')</summary><ul>' +
+        S.rechazados.slice().reverse().map(function (x) { return '<li>' + fechaHora(x.ts) + ' — ' + esc(x.motivo) + '</li>'; }).join('') +
+        '</ul><button class="btn peq" id="limpiarRech">Limpiar lista</button></details>';
+    }
+    v.innerHTML = html;
+    if (S.sel === 'nueva') pintarListaSalidas();
+    guardar();
+  }
+
+  function htmlNueva() {
+    var b = S.borrador || (S.borrador = { unidad: '', destino: '', rampa: '', hora: '', horaMs: null, esquema: 'ACTUAL', cuadrilla: {}, buscar: '', manual: false });
+    var roles = S.cfg.esquemas[b.esquema].roles;
+    var rampas = '<option value="">—</option>';
+    for (var i = 1; i <= S.cfg.rampas; i++) rampas += '<option ' + (String(b.rampa) === String(i) ? 'selected' : '') + '>' + i + '</option>';
+    var elegido = b.unidad || b.manual;
+    return '<div class="card"><h3>1 · Unidad (lista de salidas de Shalom)</h3>' +
+      '<div class="fila"><input id="buscar" style="flex:1" placeholder="Buscar placa, destino o rampa" value="' + esc(b.buscar) + '">' +
+      '<button class="btn peq" id="recargarSalidas">Actualizar lista</button></div>' +
+      (S.salidasError ? '<p class="no" style="font-size:13px">' + esc(S.salidasError) + '</p>' : '') +
+      '<div class="salidas" id="listaSalidas"></div>' +
+      '<p><a href="#" id="manual">La unidad no está en la lista: ingresarla a mano</a></p>' +
+      (elegido ? '<div class="fila">' +
+        '<label class="campo">Unidad<input id="fUnidad" value="' + esc(b.unidad) + '" style="text-transform:uppercase"></label>' +
+        '<label class="campo">Destino<input id="fDestino" value="' + esc(b.destino) + '"></label>' +
+        '<label class="campo">Rampa<select id="fRampa">' + rampas + '</select></label>' +
+        '<label class="campo">Hora programada<input id="fHora" type="time" value="' + esc(b.hora) + '"></label></div>' : '') +
+      '</div>' +
+      '<div class="card"><h3>2 · Esquema de cuadrilla</h3><div class="opciones">' +
+      Object.keys(S.cfg.esquemas).map(function (k) {
+        var e = S.cfg.esquemas[k];
+        return '<button class="btn ' + (b.esquema === k ? 'on' : '') + '" data-esquema="' + k + '"><b>' + esc(e.nombre) + '</b><br><small class="muted">' + esc(e.detalle) + '</small></button>';
+      }).join('') + '</div>' +
+      '<h3>3 · Quién está en cada rol</h3>' +
+      roles.map(function (r) {
+        return '<label class="campo" style="margin-bottom:8px">' + esc(nombreRol(r)) + '<input data-rol="' + r + '" list="dlPersonal" value="' + esc(b.cuadrilla[r] || '') + '" placeholder="Nombre"></label>';
+      }).join('') +
+      '</div><button class="btn ok ancho" id="iniciar">▶ Iniciar carga</button>';
+  }
+
+  function pintarListaSalidas() {
+    var b = S.borrador, cont = $('#listaSalidas');
+    if (!cont) return;
+    var q = (b.buscar || '').toLowerCase().trim();
+    var abiertas = {};
+    Object.keys(S.activas).forEach(function (id) { abiertas[S.activas[id].unidad] = 1; });
+    var lista = S.salidas.filter(function (s) {
+      return !q || (s.unidad + ' ' + s.destino + ' r' + s.rampa + ' ' + s.estado).toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 80);
+    cont.innerHTML = lista.length ? lista.map(function (s, i) {
+      var idx = S.salidas.indexOf(s);
+      return '<button class="sal ' + (b.unidad === s.unidad ? 'on' : '') + '" data-salida="' + idx + '">' +
+        '<span class="h">' + esc(s.hora || '--:--') + '</span>' +
+        '<span><b>' + esc(s.unidad) + '</b> · ' + esc(s.destino) + '<br><small class="muted">' + esc(s.estado) + (s.productos ? ' · ' + esc(s.productos) : '') +
+        (abiertas[s.unidad] ? ' · <span class="no">ya está cargando</span>' : '') + '</small></span>' +
+        '<span class="r">' + (s.rampa ? 'R' + esc(s.rampa) : '') + '</span></button>';
+    }).join('') : '<p class="muted">No hay unidades' + (q ? ' que coincidan' : ' en la lista de salidas') + '.</p>';
+  }
+
+  function htmlCarga(s) {
+    if (!s) return '<div class="card">Cargando…</div>';
+    var t = ahora(), pal = totalPallets(s), neto = netoMs(s, t);
+    var pph = neto > 0 ? pal / (neto / HORA) : null;
+    var cerrada = s.estado === 'CERRADA';
+    var html = '<div class="card"><div class="cab"><div>' +
+      '<div class="placa">' + esc(s.unidad) + ' <span class="tag ' + esc(s.estado) + '">' + esc(s.estado) + '</span></div>' +
+      '<div class="muted">Rampa <b>' + esc(s.rampa) + '</b> · ' + esc(s.destino) + ' · Programada ' + hora(s.horaProg) + ' · Esquema ' + esc(nombreEsquema(s.esquema)) + '</div>' +
+      '<div class="muted">Inicio ' + hora(s.inicio) + (s.pendientes ? ' · <span class="pill warn">' + s.pendientes + ' sin enviar</span>' : '') + '</div></div>' +
+      '<div style="text-align:right"><div class="muted" style="font-size:12px">Tiempo de carga (sin pausas)</div>' +
+      '<div class="crono" data-t="neto" data-id="' + esc(s.id) + '">' + dur(neto) + '</div>' +
+      '<div class="muted" style="font-size:12px"><span data-t="pph" data-id="' + esc(s.id) + '">' + num(pph, 1) + '</span> pallets/h · ' + pal + ' pallets</div></div></div>';
+
+    if (cerrada) return html + '<p>Unidad cerrada. Se enviará al servidor en cuanto haya señal.</p></div>';
+
+    html += '<div class="pallets">' + TIPOS.map(function (tp) {
+      return '<div class="pal ' + CLASE_TIPO[tp] + '"><div class="mas" data-pallet="' + tp + '" role="button">' +
+        '<span class="n">' + s.conteo[tp] + '</span><span class="t">' + esc(S.cfg.tiposPallet[tp]) + '</span><span class="p">+1</span></div>' +
+        '<button class="btn peq" data-deshacer="' + tp + '" ' + (s.conteo[tp] ? '' : 'disabled') + '>↶ Deshacer</button></div>';
+    }).join('') + '</div>';
+
+    if (s.pausaAbierta) {
+      html += '<div class="banda pausa"><div><b>En pausa:</b> ' + esc(nombreMotivo(s.pausaAbierta.motivo)) +
+        ' · <span data-t="pausa" data-id="' + esc(s.id) + '">' + dur(t - s.pausaAbierta.desde) + '</span></div>' +
+        '<button class="btn ok" id="reanudar">▶ Reanudar</button></div>';
+    } else {
+      html += '<button class="btn ancho" id="pausa">⏸ Pausa</button>';
+    }
+
+    html += '<div class="banda muestreo"><div>Próximo muestreo en <b data-t="muestreo" data-id="' + esc(s.id) + '">' + dur(venceMuestreo(s) - t) + '</b>' +
+      ' <span class="muted">(ronda ' + ((s.ultimaRonda || 0) + 1) + ')</span></div><button class="btn peq" id="muestrearYa">Muestrear ahora</button></div></div>';
+
+    html += '<div class="card"><h3>Cuadrilla · ' + esc(nombreEsquema(s.esquema)) + '</h3>' +
+      (s.cuadrilla || []).map(function (p) { return '<div class="fila" style="justify-content:space-between;padding:4px 0"><span class="muted">' + esc(nombreRol(p.rol)) + '</span><b>' + esc(p.persona || '—') + '</b></div>'; }).join('') +
+      '<button class="btn peq" id="cambiarCuadrilla" style="margin-top:8px">Cambiar cuadrilla</button></div>';
+
+    html += '<div class="fila"><button class="btn pri" style="flex:1" id="cerrar">■ Cerrar unidad</button>' +
+      '<button class="btn bad" id="anular">Anular</button></div>';
+    return html;
+  }
+
+  // ------------------------------------------------------------ acciones del registro
+  function iniciarCarga() {
+    var b = S.borrador, roles = S.cfg.esquemas[b.esquema].roles;
+    if (!S.lider.trim()) return toast('Escribe tu nombre como líder');
+    if (!b.unidad.trim()) return toast('Elige la unidad');
+    if (!b.rampa) return toast('Falta la rampa');
+    var falta = roles.filter(function (r) { return !String(b.cuadrilla[r] || '').trim(); });
+    if (falta.length) return toast('Falta: ' + falta.map(nombreRol).join(', '));
+    var unidad = b.unidad.trim().toUpperCase();
+    var yaAbierta = Object.keys(S.activas).some(function (id) { return S.activas[id].unidad === unidad; }) ||
+      misCargas().some(function (s) { return s.unidad === unidad; });
+    if (yaAbierta && !confirm('La unidad ' + unidad + ' ya tiene una carga abierta. ¿Iniciar otra de todas formas?')) return;
+    var id = uuid();
+    emitir('INICIO', id, { datos: {
+      unidad: unidad, destino: b.destino, rampa: String(b.rampa), hora: b.hora, horaMs: b.horaMs,
+      esquema: b.esquema, lider: S.lider.trim(),
+      cuadrilla: roles.map(function (r) { return { rol: r, persona: String(b.cuadrilla[r] || '').trim() }; })
+    } });
+    S.seguidas[id] = true;
+    S.muestreo[id] = { ultima: ahora() };
+    S.sel = id; S.borrador = null;
+    guardar(); pintarRegistro();
+    toast('Carga iniciada ' + hora(ahora()));
+  }
+
+  function sumarPallet(tp) {
+    var s = estadoCarga(S.sel);
+    if (!s || s.estado === 'CERRADA') return;
+    if (s.pausaAbierta) {
+      modal('<h3>La carga está en pausa</h3><p>¿Reanudar y sumar el pallet ' + esc(S.cfg.tiposPallet[tp]) + '?</p>' +
+        '<div class="opciones"><button class="btn" data-cerrar-modal>No</button><button class="btn ok" id="mSi">Reanudar y sumar</button></div>', function (c) {
+        $('#mSi', c).onclick = function () { emitir('REANUDAR', s.id); emitir('PALLET', s.id, { detalle: tp }); cerrarModal(); pintarRegistro(); };
+      });
+      return;
+    }
+    emitir('PALLET', s.id, { detalle: tp });
+    if (navigator.vibrate) navigator.vibrate(40);
+    pintarRegistro();
+  }
+
+  function deshacer(tp) {
+    var s = estadoCarga(S.sel);
+    if (!s || !s.ids[tp].length) return;
+    var ref = s.ids[tp][s.ids[tp].length - 1];
+    emitir('DESHACER', s.id, { detalle: tp, ref: ref });
+    toast('Se quitó 1 ' + S.cfg.tiposPallet[tp]);
+    pintarRegistro();
+  }
+
+  function pausar() {
+    var s = estadoCarga(S.sel);
+    modal('<h3>Motivo de la pausa</h3><div class="opciones">' +
+      Object.keys(S.cfg.motivosPausa).map(function (m) { return '<button class="btn" data-motivo="' + m + '">' + esc(S.cfg.motivosPausa[m]) + '</button>'; }).join('') +
+      '</div><div id="otroBox" class="hidden"><input id="otroTxt" style="width:100%" placeholder="Describe el motivo"><button class="btn pri ancho" id="otroOk" style="margin-top:8px">Pausar</button></div>' +
+      '<button class="btn" data-cerrar-modal style="width:100%;margin-top:8px">Cancelar</button>', function (c) {
+      $$('[data-motivo]', c).forEach(function (b) {
+        b.onclick = function () {
+          if (b.dataset.motivo === 'OTRO') { $('#otroBox', c).classList.remove('hidden'); $('#otroTxt', c).focus(); return; }
+          emitir('PAUSA', s.id, { detalle: b.dataset.motivo }); cerrarModal(); pintarRegistro();
+        };
+      });
+      $('#otroOk', c).onclick = function () {
+        emitir('PAUSA', s.id, { detalle: 'OTRO', datos: { nota: $('#otroTxt', c).value } }); cerrarModal(); pintarRegistro();
+      };
+    });
+  }
+
+  function cerrarUnidad() {
+    var s = estadoCarga(S.sel), t = ahora(), neto = netoMs(s, t), pal = totalPallets(s);
+    var aviso = s.pausaAbierta ? '<p class="no">Sigue en pausa: la pausa terminará al cerrar.</p>' : '';
+    var desfase = s.horaProg ? Math.round((t - s.horaProg) / MIN) : null;
+    modal('<h3>Cerrar ' + esc(s.unidad) + ' · Rampa ' + esc(s.rampa) + '</h3>' + aviso +
+      '<table><tr><td>Cooler</td><td class="n">' + s.conteo.COOLER + '</td></tr><tr><td>Narrow</td><td class="n">' + s.conteo.NARROW + '</td></tr>' +
+      '<tr><td>Segregación manual</td><td class="n">' + s.conteo.SEGREGACION + '</td></tr><tr><td><b>Total pallets</b></td><td class="n"><b>' + pal + '</b></td></tr>' +
+      '<tr><td>Tiempo de carga</td><td class="n">' + dur(neto) + '</td></tr>' +
+      '<tr><td>Hora programada</td><td class="n">' + hora(s.horaProg) + (desfase != null ? ' (' + (desfase > 0 ? '+' : '') + desfase + ' min)' : '') + '</td></tr></table>' +
+      (pal ? '' : '<p class="no">No hay pallets registrados.</p>') +
+      '<div class="opciones"><button class="btn" data-cerrar-modal>Volver</button><button class="btn pri" id="mCerrar">Cerrar unidad</button></div>', function (c) {
+      $('#mCerrar', c).onclick = function () {
+        emitir('CIERRE', s.id);
+        delete S.muestreo[s.id];
+        cerrarModal(); toast('Unidad cerrada ' + hora(ahora()));
+        S.sel = ''; pintarRegistro();
+      };
+    });
+  }
+
+  function anular() {
+    var s = estadoCarga(S.sel);
+    modal('<h3>Anular la carga de ' + esc(s.unidad) + '</h3><p class="muted">Úsalo solo si se inició por error. No contará en los indicadores.</p>' +
+      '<input id="motAnular" style="width:100%" placeholder="Motivo">' +
+      '<div class="opciones"><button class="btn" data-cerrar-modal>Volver</button><button class="btn bad" id="mAnular">Anular</button></div>', function (c) {
+      $('#mAnular', c).onclick = function () {
+        emitir('ANULAR', s.id, { detalle: $('#motAnular', c).value || 'Sin motivo' });
+        delete S.seguidas[s.id]; delete S.muestreo[s.id];
+        cerrarModal(); S.sel = ''; pintarRegistro();
+      };
+    });
+  }
+
+  function cambiarCuadrilla() {
+    var s = estadoCarga(S.sel), esquema = s.esquema;
+    var actual = {};
+    (s.cuadrilla || []).forEach(function (p) { actual[p.rol] = p.persona; });
+    function cuerpo() {
+      return '<h3>Cambiar cuadrilla</h3><div class="opciones">' + Object.keys(S.cfg.esquemas).map(function (k) {
+        return '<button class="btn ' + (esquema === k ? 'on' : '') + '" data-esq="' + k + '">' + esc(S.cfg.esquemas[k].nombre) + '</button>';
+      }).join('') + '</div>' + S.cfg.esquemas[esquema].roles.map(function (r) {
+        return '<label class="campo" style="margin-bottom:8px">' + esc(nombreRol(r)) + '<input data-r="' + r + '" list="dlPersonal" value="' + esc(actual[r] || '') + '"></label>';
+      }).join('') + '<p class="muted" style="font-size:12px">El cambio queda registrado con su hora. Los indicadores de la unidad usan la cuadrilla final.</p>' +
+        '<div class="opciones"><button class="btn" data-cerrar-modal>Volver</button><button class="btn pri" id="mGuardar">Guardar</button></div>';
+    }
+    function enlazar(c) {
+      $$('[data-esq]', c).forEach(function (b) { b.onclick = function () { leer(c); esquema = b.dataset.esq; c.innerHTML = cuerpo(); enlazar(c); }; });
+      $$('[data-cerrar-modal]', c).forEach(function (b) { b.onclick = cerrarModal; });
+      $('#mGuardar', c).onclick = function () {
+        leer(c);
+        var roles = S.cfg.esquemas[esquema].roles;
+        var falta = roles.filter(function (r) { return !String(actual[r] || '').trim(); });
+        if (falta.length) return toast('Falta: ' + falta.map(nombreRol).join(', '));
+        emitir('CUADRILLA', s.id, { datos: { esquema: esquema, lider: S.lider, cuadrilla: roles.map(function (r) { return { rol: r, persona: String(actual[r]).trim() }; }) } });
+        cerrarModal(); pintarRegistro();
+      };
+    }
+    function leer(c) { $$('[data-r]', c).forEach(function (i) { actual[i.dataset.r] = i.value; }); }
+    modal(cuerpo(), enlazar);
+  }
+
+  // ------------------------------------------------------------ muestreo de trabajo
+  function venceMuestreo(s) {
+    var m = S.muestreo[s.id] || {};
+    var base = Math.max(m.ultima || 0, s.ultimaMuestra || 0, s.inicio || 0);
+    return Math.max(base + S.cfg.muestreoMin * MIN, m.posponer || 0);
+  }
+
+  function revisarMuestreo() {
+    if (!S.cfg || S.modalAbierto) return;
+    var t = ahora();
+    var due = misCargas().filter(function (s) { return s.estado !== 'CERRADA' && venceMuestreo(s) <= t; });
+    if (due.length) { alertar(); abrirMuestreo(due.map(function (s) { return s.id; })); }
+  }
+
+  function abrirMuestreo(ids) {
+    var marcas = {};
+    var cargas = ids.map(estadoCarga).filter(Boolean);
+    modal('<h3>Muestreo de trabajo · ' + hora(ahora()) + '</h3><p class="muted" style="margin-top:0">Mira a cada persona y marca qué está haciendo ahora.</p>' +
+      cargas.map(function (s) {
+        return '<div class="card"><b>R' + esc(s.rampa) + ' · ' + esc(s.unidad) + '</b> <span class="muted">ronda ' + ((s.ultimaRonda || 0) + 1) + '</span>' +
+          (s.cuadrilla || []).map(function (p) {
+            return '<div class="mrol"><div><b>' + esc(p.persona || '—') + '</b><br><small class="muted">' + esc(nombreRol(p.rol)) + '</small></div><div class="tri">' +
+              Object.keys(S.cfg.estadosMuestreo).map(function (e) {
+                return '<button class="btn ' + e + '" data-m="' + esc(s.id) + '|' + p.rol + '|' + e + '">' + esc(S.cfg.estadosMuestreo[e]) + '</button>';
+              }).join('') + '</div></div>';
+          }).join('') + '</div>';
+      }).join('') +
+      '<div class="opciones"><button class="btn" id="mPosponer">Posponer 2 min</button><button class="btn pri" id="mGuardarM" disabled>Guardar</button></div>', function (c) {
+      var total = cargas.reduce(function (a, s) { return a + (s.cuadrilla || []).length; }, 0);
+      $$('[data-m]', c).forEach(function (b) {
+        b.onclick = function () {
+          var p = b.dataset.m.split('|'), k = p[0] + '|' + p[1];
+          marcas[k] = p[2];
+          $$('[data-m^="' + k + '|"]', c).forEach(function (x) { x.classList.toggle('on', x === b); });
+          $('#mGuardarM', c).disabled = Object.keys(marcas).length < total;
+        };
+      });
+      $('#mPosponer', c).onclick = function () {
+        cargas.forEach(function (s) { S.muestreo[s.id] = S.muestreo[s.id] || {}; S.muestreo[s.id].posponer = ahora() + 2 * MIN; });
+        guardar(); cerrarModal();
+      };
+      $('#mGuardarM', c).onclick = function () {
+        var t = ahora();
+        cargas.forEach(function (s) {
+          var ronda = (s.ultimaRonda || 0) + 1;
+          (s.cuadrilla || []).forEach(function (p) {
+            S.cola.push({ k: 'm', id: uuid(), carga: s.id, ronda: ronda, rol: p.rol, persona: p.persona, estado: marcas[s.id + '|' + p.rol],
+              ts: t, usuario: S.lider, dispositivo: S.dev, offline: !navigator.onLine });
+          });
+          S.muestreo[s.id] = { ultima: t };
+        });
+        guardar(); programarSync(); cerrarModal(); pintarRegistro();
+        toast('Muestreo guardado');
+      };
+    }, 'muestreo');
+  }
+
+  var audio = null, tituloT = null;
+  function alertar() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.35].forEach(function (d) {
+        var o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+        g.gain.setValueAtTime(0.3, audio.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d + 0.3);
+        o.start(audio.currentTime + d); o.stop(audio.currentTime + d + 0.3);
+      });
+    } catch (e) { /* sin audio */ }
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    var n = 0, base = document.title;
+    clearInterval(tituloT);
+    tituloT = setInterval(function () { document.title = (n++ % 2) ? base : '⚠ MUESTREO'; if (n > 12 || !S.modalAbierto) { clearInterval(tituloT); document.title = base; } }, 800);
+  }
+
+  // ------------------------------------------------------------ modal
+  function modal(html, enlazar, tipo) {
+    var c = $('#modalCaja');
+    c.innerHTML = html;
+    $('#modal').classList.remove('hidden');
+    S.modalAbierto = true; S.modalTipo = tipo || '';
+    $$('[data-cerrar-modal]', c).forEach(function (b) { b.onclick = cerrarModal; });
+    if (enlazar) enlazar(c);
+  }
+  function cerrarModal() { $('#modal').classList.add('hidden'); $('#modalCaja').innerHTML = ''; S.modalAbierto = false; S.modalTipo = ''; }
+
+  // ------------------------------------------------------------ dashboard
+  function pintarDash() {
+    if (!S.cfg) return;
+    var f = S.filtro, d = S.dash, v = $('#vDash');
+    var modos = [['vivo', 'En vivo'], ['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7d', '7 días'], ['rango', 'Desde-Hasta']];
+    var rampas = '<option value="">Todas</option>';
+    for (var i = 1; i <= S.cfg.rampas; i++) rampas += '<option ' + (String(f.rampa) === String(i) ? 'selected' : '') + '>' + i + '</option>';
+    var html = '<div class="card"><div class="fila">' + modos.map(function (m) {
+      return '<button class="btn peq ' + (f.modo === m[0] ? 'on' : '') + '" data-modo="' + m[0] + '">' + m[1] + '</button>';
+    }).join('') +
+      (f.modo === 'rango' ? '<input type="date" id="fDesde" value="' + esc(f.desde || '') + '"><input type="date" id="fHasta" value="' + esc(f.hasta || '') + '">' : '') +
+      '<select id="fTurno"><option value="">Todos los turnos</option>' + S.cfg.turnos.map(function (t) { return '<option ' + (f.turno === t ? 'selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
+      '<select id="fEsquema"><option value="">Ambos esquemas</option>' + Object.keys(S.cfg.esquemas).map(function (k) { return '<option value="' + k + '" ' + (f.esquema === k ? 'selected' : '') + '>' + esc(S.cfg.esquemas[k].nombre) + '</option>'; }).join('') + '</select>' +
+      '<select id="fRampa" title="Rampa">' + rampas + '</select>' +
+      '<input type="number" id="fPersonas" min="0" style="width:150px" placeholder="Personas presentes" value="' + esc(f.personasPresentes || '') + '" title="Para la capacidad del turno. Vacío = personas registradas en las cuadrillas">' +
+      '<button class="btn peq pri" id="aplicar">Aplicar</button>' +
+      '<button class="btn peq" id="exportar" ' + (d && d.unidades.length ? '' : 'disabled') + '>Exportar a Excel</button>' +
+      '</div><div class="muted" style="margin-top:6px;font-size:12px">' + (d ? esc(d.rango.etiqueta) + ' · actualizado ' + hora(d.serverNow) : '') +
+      (S.cargandoDash ? ' · cargando…' : '') + '</div></div>';
+
+    if (!d) { v.innerHTML = html + '<p class="muted">Cargando indicadores…</p>'; return; }
+    var k = d.tarjetas;
+    html += '<div class="cards">' +
+      kpi(ent(k.unidadesCerradas), 'Unidades cerradas', k.unidadesEnCurso ? k.unidadesEnCurso + ' en curso' : '') +
+      kpi(ent(k.pallets), 'Pallets embarcados', ent(k.palletsCerradas) + ' en unidades cerradas') +
+      kpi(num(k.pph, 1), 'Pallets por hora', 'por unidad, sin pausas') +
+      kpi(num(k.mhPallet, 2), 'Minutos-hombre por pallet', ent(k.horasCarga * 60) + ' min de carga') +
+      kpi(pct(k.esperaPct), '% de tiempo esperando', k.muestras + ' observaciones') +
+      kpi(pct(k.aTiempoPct), '% salida a tiempo', '±' + S.cfg.toleranciaMin + ' min · ' + k.unidadesConHora + ' con hora') +
+      '</div>';
+    if (d.avisos.length) html += '<ul class="avisos">' + d.avisos.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+
+    if (d.enCurso.length) {
+      html += '<div class="card"><h3>Cargando ahora (' + d.enCurso.length + ')</h3>' + tabla(d.enCurso, [
+        ['Rampa', function (r) { return 'R' + esc(r.rampa); }], ['Unidad', 'unidad'], ['Destino', 'destino'], ['Esquema', function (r) { return esc(nombreEsquema(r.esquema)); }],
+        ['Inicio', function (r) { return hora(r.inicio); }], ['Programada', function (r) { return hora(r.horaProg); }],
+        ['Pallets', 'pallets', 'n'], ['Min carga', function (r) { return ent(r.minCarga); }, 'n'], ['Pallets/h', function (r) { return num(r.pph, 1); }, 'n'],
+        ['Estado', function (r) { return '<span class="tag ' + r.estado + '">' + r.estado + '</span>' + (r.pausaAbierta ? ' ' + esc(r.pausaAbierta) : ''); }]
+      ]) + '</div>';
+    }
+
+    html += '<div class="grid2"><div class="card"><h3>Unidades cerradas por hora</h3>' +
+      barras(d.cerradasPorHora.map(function (v, h) { return { l: pad(h), v: v }; }), { fmt: function (x) { return ent(x); } }) +
+      '</div><div class="card"><h3>Unidades cargando a la vez, por hora</h3>' +
+      barras(d.simultaneas.map(function (x) { return { l: pad(x.hora), v: x.promedio, v2: x.maximo }; }), { fmt: function (x) { return num(x, 1); }, leyenda: 'Barra = promedio · punto = máximo' }) +
+      '</div></div>';
+
+    html += '<div class="grid2"><div class="card"><h3>Tiempo perdido por motivo de pausa (Pareto)</h3>' +
+      (d.pareto.length ? pareto(d.pareto) + tabla(d.pareto, [['Motivo', 'nombre'], ['Veces', 'veces', 'n'], ['Minutos', function (r) { return ent(r.minutos); }, 'n'],
+        ['%', function (r) { return pct(r.pct); }, 'n'], ['% acum.', function (r) { return pct(r.acumPct); }, 'n']]) : '<p class="muted">Sin pausas en el periodo.</p>') +
+      '</div><div class="card"><h3>% de tiempo esperando por rol (muestreo)</h3>' +
+      (d.esperaPorRol.length ? tabla(d.esperaPorRol, [['Rol', 'nombre'], ['Obs.', 'total', 'n'],
+        ['Trabajando', function (r) { return pct(r.trabajandoPct); }, 'n'], ['Esperando', function (r) { return pct(r.esperandoPct); }, 'n'],
+        ['Fuera', function (r) { return pct(r.fueraPct); }, 'n'],
+        ['', function (r) { return '<div class="barra"><i style="width:' + Math.min(100, r.esperandoPct || 0) + '%"></i></div>'; }]]) : '<p class="muted">Sin muestreos en el periodo.</p>') +
+      '</div></div>';
+
+    html += '<div class="card"><h3>Comparación de esquemas</h3>' + tabla(d.esquemas, [
+      ['Esquema', function (r) { return '<b>' + esc(r.nombre) + '</b><br><small class="muted">' + esc(r.detalle) + '</small>'; }],
+      ['Unidades', 'unidadesCerradas', 'n'], ['Pallets/h', function (r) { return num(r.pph, 1); }, 'n'],
+      ['Min-hombre/pallet', function (r) { return num(r.mhPallet, 2); }, 'n'], ['% espera', function (r) { return pct(r.esperaPct); }, 'n'],
+      ['% a tiempo', function (r) { return pct(r.aTiempoPct); }, 'n'],
+      ['Mezcla C / N / S', function (r) { return r.mezcla ? num(r.mezcla.cooler, 0) + ' / ' + num(r.mezcla.narrow, 0) + ' / ' + num(r.mezcla.segregacion, 0) + ' %' : '—'; }, 'n'],
+      ['Índice vs estándar', function (r) { return r.indiceEstandar == null ? '—' : num(r.indiceEstandar, 0) + '%'; }, 'n']
+    ]) + '<p class="muted" style="font-size:12px">La mezcla de pallets cambia el resultado: una unidad con más segregación manual tarda más. El índice vs estándar corrige eso (100% = rinde lo que dice el tiempo estándar; más alto = mejor).</p></div>';
+
+    var st = d.estandar;
+    html += '<div class="grid2"><div class="card"><h3>Tiempo estándar por tipo de pallet</h3>' +
+      (st.ok ? tabla([
+        { t: 'Cooler', v: st.cooler }, { t: 'Narrow', v: st.narrow }, { t: 'Segregación manual', v: st.segregacion }
+      ], [['Tipo', 't'], ['Minutos-hombre por pallet', function (r) { return num(r.v, 2); }, 'n']]) +
+        '<p class="muted" style="font-size:12px">Regresión sin intercepto con ' + st.n + ' unidades cerradas de los últimos ' + st.dias + ' días. R² ' + num(st.r2, 2) + ' · error medio ' + pct(st.errorMedioPct) + '.</p>'
+        : '<p class="no"><b>Datos insuficientes.</b></p><p class="muted">' + esc(st.motivo) + '</p>') +
+      '</div><div class="card"><h3>Carga vs capacidad del turno</h3>' +
+      (d.capacidad.length ? tabla(d.capacidad, [['Turno', 'clave'], ['Unid.', 'unidades', 'n'], ['Pallets', 'pallets', 'n'],
+        ['Personas', function (r) { return r.personas + ' <small class="muted">(' + r.fuentePersonas + ')</small>'; }, 'n'],
+        ['Carga (h-h)', function (r) { return num(r.cargaHH, 1); }, 'n'], ['Capacidad (h-h)', function (r) { return num(r.capacidadHH, 1); }, 'n'],
+        ['Ocupación', function (r) { return r.ocupacionPct == null ? '—' : '<b class="' + (r.ocupacionPct > 100 ? 'no' : 'si') + '">' + pct(r.ocupacionPct) + '</b>'; }, 'n']])
+        : '<p class="muted">Sin unidades en el periodo.</p>') +
+      '<p class="muted" style="font-size:12px">Capacidad = personas × horas del turno × ' + num(S.cfg.factorCapacidad, 2) + '. Carga = pallets de cada tipo × su tiempo estándar.</p></div></div>';
+
+    var cols = [['Unidades', 'unidadesCerradas', 'n'], ['Pallets', 'palletsCerradas', 'n'], ['Pallets/h', function (r) { return num(r.pph, 1); }, 'n'],
+      ['Min-h/pallet', function (r) { return num(r.mhPallet, 2); }, 'n'], ['% espera', function (r) { return pct(r.esperaPct); }, 'n'], ['% a tiempo', function (r) { return pct(r.aTiempoPct); }, 'n']];
+    html += '<div class="grid2"><div class="card"><h3>Por turno</h3>' + tabla(d.porTurno, [['Turno', 'clave']].concat(cols)) +
+      '</div><div class="card"><h3>Por rampa</h3><div style="max-height:360px;overflow:auto">' + tabla(d.porRampa, [['Rampa', 'clave']].concat(cols)) + '</div></div></div>';
+
+    html += '<div class="card"><h3>Productividad por colaborador</h3>' + (d.colaboradores.length ? tabla(d.colaboradores, [
+      ['Colaborador', 'persona'], ['Roles', 'roles'], ['Unidades', 'unidades', 'n'], ['Horas cargando', function (r) { return num(r.horas, 1); }, 'n'],
+      ['Pallets (unidades)', 'pallets', 'n'], ['Pallets atribuidos', function (r) { return num(r.palletsProp, 1); }, 'n'],
+      ['Pallets/h por persona', function (r) { return num(r.pphPersona, 1); }, 'n'], ['Ritmo de sus unidades', function (r) { return num(r.pph, 1); }, 'n'],
+      ['% espera', function (r) { return pct(r.esperaPct); }, 'n']
+    ]) + '<p class="muted" style="font-size:12px">Pallets atribuidos = pallets de la unidad ÷ personas de la cuadrilla.</p>' : '<p class="muted">Sin unidades cerradas en el periodo.</p>') + '</div>';
+
+    html += '<div class="card"><h3>Detalle por unidad (' + d.unidades.length + ')</h3><div style="max-height:520px;overflow:auto">' + tabla(d.unidades, [
+      ['Turno', function (r) { return esc(r.fechaTurno) + ' ' + esc(r.turno); }], ['Unidad', 'unidad'], ['Destino', 'destino'], ['Rampa', 'rampa', 'n'],
+      ['Esquema', function (r) { return esc(nombreEsquema(r.esquema)); }], ['Cuadrilla', 'personas'],
+      ['Inicio', function (r) { return hora(r.inicio); }], ['Cierre', function (r) { return hora(r.cierre); }], ['Programada', function (r) { return hora(r.horaProg); }],
+      ['Cooler', 'cooler', 'n'], ['Narrow', 'narrow', 'n'], ['Segreg.', 'segregacion', 'n'], ['Pallets', 'pallets', 'n'],
+      ['Min pausa', function (r) { return ent(r.minPausa); }, 'n'], ['Min carga', function (r) { return ent(r.minCarga); }, 'n'],
+      ['Pallets/h', function (r) { return num(r.pph, 1); }, 'n'], ['Min-h/pallet', function (r) { return num(r.mhPallet, 2); }, 'n'],
+      ['Desfase', function (r) { return r.desfase == null ? '—' : (r.desfase > 0 ? '+' : '') + Math.round(r.desfase) + ' min'; }, 'n'],
+      ['A tiempo', function (r) { return r.aTiempo == null ? '—' : (r.aTiempo ? '<span class="si">Sí</span>' : '<span class="no">No</span>'); }],
+      ['% espera', function (r) { return pct(r.esperaPct); }, 'n'], ['Estado', function (r) { return '<span class="tag ' + r.estado + '">' + r.estado + '</span>'; }]
+    ]) + '</div></div>';
+
+    v.innerHTML = html;
+  }
+
+  function kpi(v, l, s) { return '<div class="kpi"><div class="v">' + v + '</div><div class="l">' + esc(l) + '</div>' + (s ? '<div class="s">' + esc(s) + '</div>' : '') + '</div>'; }
+
+  function tabla(filas, cols) {
+    return '<div class="tabla"><table><thead><tr>' + cols.map(function (c) { return '<th class="' + (c[2] || '') + '">' + esc(c[0]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      filas.map(function (r) {
+        return '<tr>' + cols.map(function (c) {
+          var v = typeof c[1] === 'function' ? c[1](r) : esc(r[c[1]] == null ? '' : r[c[1]]);
+          return '<td class="' + (c[2] || '') + '">' + v + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function barras(items, o) {
+    var W = 720, H = 190, pb = 22, pt = 16, n = items.length, bw = W / n;
+    var max = Math.max.apply(null, items.map(function (x) { return Math.max(x.v || 0, x.v2 || 0); }).concat([1]));
+    var y = function (v) { return H - pb - (v / max) * (H - pb - pt); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">';
+    s += '<line x1="0" x2="' + W + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--line)"/>';
+    items.forEach(function (it, i) {
+      var x = i * bw, v = it.v || 0;
+      s += '<rect x="' + (x + bw * 0.15) + '" y="' + y(v) + '" width="' + (bw * 0.7) + '" height="' + Math.max(0, H - pb - y(v)) + '" rx="2" fill="var(--acc2)"><title>' + esc(it.l) + ':00 → ' + o.fmt(v) + (it.v2 != null ? ' (máx ' + it.v2 + ')' : '') + '</title></rect>';
+      if (v) s += '<text x="' + (x + bw / 2) + '" y="' + (y(v) - 3) + '" text-anchor="middle">' + o.fmt(v) + '</text>';
+      if (it.v2) s += '<circle cx="' + (x + bw / 2) + '" cy="' + y(it.v2) + '" r="3" fill="var(--acc)"/>';
+      if (i % 2 === 0) s += '<text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(it.l) + '</text>';
+    });
+    s += '</svg>';
+    if (o.leyenda) s += '<div class="muted" style="font-size:12px">' + esc(o.leyenda) + '</div>';
+    return s;
+  }
+
+  function pareto(items) {
+    var W = 720, H = 210, pb = 40, pt = 16, n = items.length, bw = W / Math.max(n, 1);
+    var max = Math.max.apply(null, items.map(function (x) { return x.minutos; }).concat([1]));
+    var y = function (v) { return H - pb - (v / max) * (H - pb - pt); };
+    var yp = function (p) { return H - pb - (p / 100) * (H - pb - pt); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img"><line x1="0" x2="' + W + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--line)"/>';
+    var pts = [];
+    items.forEach(function (it, i) {
+      var x = i * bw;
+      s += '<rect x="' + (x + bw * 0.15) + '" y="' + y(it.minutos) + '" width="' + (bw * 0.7) + '" height="' + (H - pb - y(it.minutos)) + '" rx="2" fill="var(--warn)"/>';
+      s += '<text x="' + (x + bw / 2) + '" y="' + (y(it.minutos) - 3) + '" text-anchor="middle">' + ent(it.minutos) + ' min</text>';
+      s += '<text x="' + (x + bw / 2) + '" y="' + (H - pb + 14) + '" text-anchor="middle">' + esc(it.nombre.length > 18 ? it.nombre.slice(0, 17) + '…' : it.nombre) + '</text>';
+      pts.push((x + bw / 2) + ',' + yp(it.acumPct));
+    });
+    s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--acc)" stroke-width="2"/>';
+    items.forEach(function (it, i) { s += '<circle cx="' + (i * bw + bw / 2) + '" cy="' + yp(it.acumPct) + '" r="3" fill="var(--acc)"/>'; });
+    s += '<line x1="0" x2="' + W + '" y1="' + yp(80) + '" y2="' + yp(80) + '" stroke="var(--acc)" stroke-dasharray="4 4" opacity=".5"/><text x="' + (W - 4) + '" y="' + (yp(80) - 3) + '" text-anchor="end">80%</text>';
+    return s + '</svg>';
+  }
+
+  function leerFiltro() {
+    var f = S.filtro;
+    if ($('#fDesde')) { f.desde = $('#fDesde').value; f.hasta = $('#fHasta').value; }
+    f.turno = $('#fTurno').value; f.esquema = $('#fEsquema').value; f.rampa = $('#fRampa').value;
+    f.personasPresentes = Number($('#fPersonas').value) || '';
+    LS.set('filtro', f);
+  }
+
+  function cargarDash() {
+    if (!S.token || S.cargandoDash) return;
+    S.cargandoDash = true;
+    run('embDashboard', S.token, S.filtro).then(function (r) { S.dash = r; })
+      .catch(function (e) {
+        if (esAuth(e)) { S.token = ''; LS.set('token', ''); pedirPin('La sesión venció.'); }
+        else toast('No se pudieron cargar los indicadores: ' + (e && e.message || e), 4000);
+      })
+      .then(function () { S.cargandoDash = false; if (S.tab === 'dash' && !dashEnEdicion()) pintarDash(); });
+  }
+  function dashEnEdicion() { var a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'SELECT') && $('#vDash').contains(a); }
+
+  function exportarExcel() {
+    var d = S.dash;
+    if (!d) return;
+    var cols = [
+      ['Fecha turno', 'fechaTurno'], ['Turno', 'turno'], ['Unidad', 'unidad'], ['Destino', 'destino'], ['Rampa', 'rampa', 'n'],
+      ['Esquema', function (r) { return nombreEsquema(r.esquema); }], ['Líder', 'lider'], ['Cuadrilla', 'personas'], ['Personas', 'nPersonas', 'n'],
+      ['Inicio', function (r) { return fechaHora(r.inicio); }], ['Cierre', function (r) { return fechaHora(r.cierre); }],
+      ['Hora programada', function (r) { return fechaHora(r.horaProg); }], ['Cooler', 'cooler', 'n'], ['Narrow', 'narrow', 'n'],
+      ['Segregación manual', 'segregacion', 'n'], ['Pallets', 'pallets', 'n'], ['Min pausa', 'minPausa', 'n'], ['Min carga', 'minCarga', 'n'],
+      ['Pallets por hora', 'pph', 'n'], ['Min-hombre por pallet', 'mhPallet', 'n'], ['Desfase salida (min)', 'desfase', 'n'],
+      ['A tiempo', function (r) { return r.aTiempo == null ? '' : (r.aTiempo ? 'Sí' : 'No'); }], ['% espera', 'esperaPct', 'n'], ['Estado', 'estado']
+    ];
+    var x = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var PI = '<' + '?';   // no escribir el par literal: la plantilla de Apps Script lo trataría como código
+    var xml = PI + 'xml version="1.0" encoding="UTF-8"?>' + PI + 'mso-application progid="Excel.Sheet"?>' +
+      '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+      '<Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style><Style ss:ID="d"><NumberFormat ss:Format="0.00"/></Style></Styles>' +
+      '<Worksheet ss:Name="Unidades"><Table><Row>' + cols.map(function (c) { return '<Cell ss:StyleID="h"><Data ss:Type="String">' + x(c[0]) + '</Data></Cell>'; }).join('') + '</Row>' +
+      d.unidades.map(function (r) {
+        return '<Row>' + cols.map(function (c) {
+          var v = typeof c[1] === 'function' ? c[1](r) : r[c[1]];
+          if (c[2] === 'n' && v !== '' && v != null && isFinite(Number(v))) return '<Cell ss:StyleID="d"><Data ss:Type="Number">' + Math.round(Number(v) * 100) / 100 + '</Data></Cell>';
+          return '<Cell><Data ss:Type="String">' + x(v) + '</Data></Cell>';
+        }).join('') + '</Row>';
+      }).join('') + '</Table></Worksheet></Workbook>';
+    var blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'indicadores_embarque_' + diaLima(Date.now()) + '.xls';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ------------------------------------------------------------ eventos de la página
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button, a, [data-pallet]');
+    if (!t) return;
+    if (t.matches('nav.tabs button')) {
+      S.tab = t.dataset.tab; LS.set('tab', S.tab); pintarTodo(); return;
+    }
+    if (t.id === 'cola') { sincronizar(); return; }
+    if (t.id === 'btnPin') { entrar(); return; }
+    if (t.id === 'menu') { e.preventDefault(); if (URL_MENU) window.top.location.href = URL_MENU; return; }
+    // registro
+    if (t.dataset.sel) { S.sel = t.dataset.sel; pintarRegistro(); return; }
+    if (t.dataset.seguir) { S.seguidas[t.dataset.seguir] = true; S.sel = t.dataset.seguir; guardar(); pintarRegistro(); return; }
+    if (t.dataset.salida != null) {
+      var s = S.salidas[Number(t.dataset.salida)], b = S.borrador;
+      b.unidad = s.unidad; b.destino = s.destino; b.rampa = s.rampa; b.hora = s.hora; b.horaMs = s.horaMs || null; b.manual = false;
+      pintarRegistro(); return;
+    }
+    if (t.id === 'manual') { e.preventDefault(); S.borrador.manual = true; S.borrador.unidad = ''; S.borrador.horaMs = null; pintarRegistro(); return; }
+    if (t.dataset.esquema) { S.borrador.esquema = t.dataset.esquema; pintarRegistro(); return; }
+    if (t.id === 'recargarSalidas') {
+      t.disabled = true;
+      run('embSalidas', S.token).then(function (r) { S.salidas = r.salidas || []; S.salidasError = r.salidasError || ''; LS.set('salidas', S.salidas); })
+        .catch(function () { toast('Sin señal: se muestra la última lista guardada'); })
+        .then(function () { pintarRegistro(); });
+      return;
+    }
+    if (t.id === 'iniciar') { iniciarCarga(); return; }
+    if (t.dataset.pallet) { sumarPallet(t.dataset.pallet); return; }
+    if (t.dataset.deshacer) { deshacer(t.dataset.deshacer); return; }
+    if (t.id === 'pausa') { pausar(); return; }
+    if (t.id === 'reanudar') { emitir('REANUDAR', S.sel); pintarRegistro(); return; }
+    if (t.id === 'cerrar') { cerrarUnidad(); return; }
+    if (t.id === 'anular') { anular(); return; }
+    if (t.id === 'cambiarCuadrilla') { cambiarCuadrilla(); return; }
+    if (t.id === 'muestrearYa') { abrirMuestreo([S.sel]); return; }
+    if (t.id === 'limpiarRech') { S.rechazados = []; guardar(); pintarRegistro(); return; }
+    // dashboard
+    if (t.dataset.modo) { leerFiltro(); S.filtro.modo = t.dataset.modo; LS.set('filtro', S.filtro); S.dash = null; pintarDash(); if (t.dataset.modo !== 'rango') cargarDash(); return; }
+    if (t.id === 'aplicar') { leerFiltro(); cargarDash(); return; }
+    if (t.id === 'exportar') { exportarExcel(); return; }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target, b = S.borrador;
+    if (t.id === 'inLider') { S.lider = t.value; LS.set('lider', S.lider); return; }
+    if (!b) return;
+    if (t.id === 'buscar') { b.buscar = t.value; pintarListaSalidas(); }
+    else if (t.id === 'fUnidad') b.unidad = t.value.toUpperCase();
+    else if (t.id === 'fDestino') b.destino = t.value;
+    else if (t.id === 'fRampa') b.rampa = t.value;
+    else if (t.id === 'fHora') { b.hora = t.value; b.horaMs = null; }
+    else if (t.dataset.rol) b.cuadrilla[t.dataset.rol] = t.value;
+    LS.set('borrador', b);
+  });
+  document.addEventListener('change', function (e) { if (e.target.id === 'fRampa' && S.borrador) { S.borrador.rampa = e.target.value; LS.set('borrador', S.borrador); } });
+  $('#pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+  window.addEventListener('online', function () { S.online = true; pintarRed(); sincronizar(true); });
+  window.addEventListener('offline', function () { S.online = false; pintarRed(); });
+
+  // ------------------------------------------------------------ relojes
+  setInterval(function () {
+    var t = ahora();
+    $('#reloj').textContent = fHoraS.format(new Date(t));
+    $$('[data-t]').forEach(function (el) {
+      var s = estadoCarga(el.dataset.id);
+      if (!s) return;
+      if (el.dataset.t === 'neto') el.textContent = dur(netoMs(s, t));
+      else if (el.dataset.t === 'pausa' && s.pausaAbierta) el.textContent = dur(t - s.pausaAbierta.desde);
+      else if (el.dataset.t === 'muestreo') el.textContent = dur(venceMuestreo(s) - t);
+      else if (el.dataset.t === 'pph') { var n = netoMs(s, t); el.textContent = num(n > 0 ? totalPallets(s) / (n / HORA) : null, 1); }
+    });
+  }, 1000);
+  setInterval(revisarMuestreo, 5000);
+  setInterval(function () { if (S.tab === 'registro' && S.token) sincronizar(true); }, 30000);
+  setInterval(function () { if (S.tab === 'dash' && S.filtro.modo === 'vivo' && !S.modalAbierto) cargarDash(); }, 30000);
+
+  if (S.cfg) pintarTodo();
+  iniciar();
+})();
+</script>
+</body>
+</html>
